@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MBA Sem 1 Exam Kit · RDVV</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/">MBA Sem 1 <span>Exam Kit</span></a>
+  <nav id="subnav"></nav>
+</header>
+<main id="app"><form id="gate" class="gate"><h1>MBA Sem 1 Exam Kit</h1><p>Enter the password to open.</p><input id="pw" type="password" autocomplete="current-password" autofocus placeholder="Password"><button type="submit">Open</button><p id="gerr" class="err"></p></form></main>
+<footer class="foot">RDVV Jabalpur · MBA I Semester (2024–26 syllabus). Predictions are estimates, not leaks. Questions marked ✓ were read from a real paper; the rest are standard questions on the syllabus.</footer>
+<script src="data.js"></script>
+<script>
+(function(){
+  var E=window.ENC,form=document.getElementById('gate'),err=document.getElementById('gerr');
+  function b(s){var r=atob(s),a=new Uint8Array(r.length);for(var i=0;i<r.length;i++)a[i]=r.charCodeAt(i);return a;}
+  function open(pw,quiet){
+    return crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']).then(function(k){
+      return crypto.subtle.deriveKey({name:'PBKDF2',salt:b(E.s),iterations:200000,hash:'SHA-256'},k,{name:'AES-GCM',length:256},false,['decrypt']);
+    }).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:b(E.i)},k,b(E.c));}).then(function(buf){
+      window.DATA=JSON.parse(new TextDecoder().decode(buf));
+      try{localStorage.setItem('mba1:pw',pw);}catch(e){}
+      var s=document.createElement('script');s.src='app.js';document.body.appendChild(s);
+    }).catch(function(){ if(!quiet) err.textContent='Wrong password.'; try{localStorage.removeItem('mba1:pw');}catch(e){} });
+  }
+  form.addEventListener('submit',function(e){e.preventDefault();err.textContent='';open(document.getElementById('pw').value);});
+  var saved='';try{saved=localStorage.getItem('mba1:pw')||'';}catch(e){}
+  if(saved) open(saved,true);
+})();
+</script>
+</body>
+</html>
