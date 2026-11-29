@@ -83,182 +83,168 @@
   }
 
   /* ---------- pages ---------- */
+  var ICON = { ms101: '🧠', ms102: '🧭', ms103: '📒', ms104: '📈', ms105: '💻', ms106: '🔢', ms107: '⚖️', ms108: '🌏' };
+  var HUE = { ms101: 265, ms102: 200, ms103: 150, ms104: 22, ms105: 222, ms106: 330, ms107: 42, ms108: 176 };
+  function hue(h) { document.body.style.setProperty('--h', h); }
+  function crumb(parts) {
+    nav.innerHTML = parts.map(function (p) { return p[1] ? '<a href="' + p[1] + '">' + esc(p[0]) + '</a>' : '<span>' + esc(p[0]) + '</span>'; }).join('<i>›</i>');
+  }
+  function choice(href, icon, title, sub, cls) {
+    return '<a class="choice ' + (cls || '') + '"' + (href ? ' href="' + href + '"' : '') + '><span class="ci">' + icon + '</span><span class="ct"><b>' + inl(title) + '</b>' + (sub ? '<small>' + inl(sub) + '</small>' : '') + '</span><span class="go">›</span></a>';
+  }
+  function acc(title, body, open) { return body ? '<details class="acc"' + (open ? ' open' : '') + '><summary>' + esc(title) + '</summary><div class="in">' + body + '</div></details>' : ''; }
+  function page(title, sub, body) { app.innerHTML = '<div class="ph"><h1>' + esc(title) + '</h1>' + (sub ? '<p>' + inl(sub) + '</p>' : '') + '</div>' + body; }
+
   function home() {
-    var h = '<section class="hero"><h1>Pass-first exam kit for MBA Semester 1</h1>' +
-      '<p>Eight papers, 70 marks each, 28 to pass. For every subject: what to study first, crisp notes with flowcharts, previous-year questions with model answers, predicted questions with probability, and a night-before sheet.</p></section>' +
-      '<input class="search" id="s" type="search" placeholder="Search any topic or question across all subjects…" autocomplete="off"><div class="hits" id="hits"></div>' +
-      '<div class="grid">';
+    hue(168); crumb([]);
+    var h = '<div class="ph home"><h1>Pick a subject</h1><button id="sbtn" class="ghost">Search</button></div>' +
+      '<div id="sbox" hidden><input class="search" id="s" type="search" placeholder="Search any topic or question…" autocomplete="off"><div class="hits" id="hits"></div></div><div class="tiles">';
     D.subjects.forEach(function (s) {
-      var p = progress(s);
-      h += '<a class="sub" href="#/' + s.id + '"><div class="code">' + esc(s.code) + '</div><h3>' + esc(s.title) + '</h3>' +
-        (s.pending ? '<p>Content is still being prepared…</p>' :
-          '<p>' + esc(s.oneLine || '') + '</p><div class="bar"><i style="width:' + p + '%"></i></div>' +
-          '<div class="stat">' + p + '% done · ' + topicCount(s) + ' topics · ' + arr(s.pyq).length + ' solved questions · ' + arr(s.predict).length + ' predictions</div>') +
-        '</a>';
+      var p = s.pending ? 0 : progress(s);
+      h += '<a class="tile" style="--h:' + HUE[s.id] + '" href="#/' + s.id + '"><span class="ti">' + ICON[s.id] + '</span><b>' + esc(s.short) + '</b><small>' + esc(s.title) + '</small>' +
+        (s.pending ? '<em>being prepared</em>' : '<div class="bar"><i style="width:' + p + '%"></i></div>') + '</a>';
     });
-    h += '</div>' +
-      '<section class="sec"><h2>How to use this with 1–2 days per subject</h2><div class="card">' +
-      flow(['Open the subject → Start here (10 min): pattern, answer recipe, pass-first list', 'Predicted tab: read the top 8–10 answers', 'Notes: all ★★★ topics, then ★★', 'PYQs: cover every unit at least twice', 'Night before: Cram sheet only']) +
-      '<p class="note">Tick topics and questions as you finish them — progress is saved on this device.</p></div></section>';
-    app.innerHTML = h;
-    var inp = document.getElementById('s'), hits = document.getElementById('hits');
+    app.innerHTML = h + '</div>';
+    var box = document.getElementById('sbox'), inp = document.getElementById('s'), hits = document.getElementById('hits');
+    document.getElementById('sbtn').onclick = function () { box.hidden = !box.hidden; if (!box.hidden) inp.focus(); };
     inp.addEventListener('input', function () {
       var t = inp.value.trim().toLowerCase(), out = [];
       if (t.length < 3) { hits.innerHTML = ''; return; }
       D.subjects.forEach(function (s) {
         arr(s.units).forEach(function (u) {
           arr(u.topics).forEach(function (tp, i) {
-            if (out.length < 25 && (tp.name || '').toLowerCase().indexOf(t) > -1)
-              out.push('<a href="#/' + s.id + '/notes/t-' + u.no + '-' + i + '">' + esc(tp.name) + '<small>' + esc(s.code) + ' · Notes · Unit ' + esc(u.no) + '</small></a>');
+            if (out.length < 20 && (tp.name || '').toLowerCase().indexOf(t) > -1)
+              out.push('<a href="#/' + s.id + '/notes/t-' + u.no + '-' + i + '">' + esc(tp.name) + '<small>' + esc(s.short) + ' · Notes · Unit ' + esc(u.no) + '</small></a>');
           });
         });
         arr(s.pyq).forEach(function (q, i) {
-          if (out.length < 25 && (q.q || '').toLowerCase().indexOf(t) > -1)
-            out.push('<a href="#/' + s.id + '/pyq/q-' + i + '">' + esc(q.q) + '<small>' + esc(s.code) + ' · Solved question</small></a>');
+          if (out.length < 20 && (q.q || '').toLowerCase().indexOf(t) > -1)
+            out.push('<a href="#/' + s.id + '/pyq/q-' + i + '">' + esc(q.q) + '<small>' + esc(s.short) + ' · Solved question</small></a>');
         });
       });
       hits.innerHTML = out.join('') || '<div class="note">Nothing found.</div>';
     });
   }
 
-  var TABS = [['start', 'Start here'], ['predict', 'Predicted'], ['notes', 'Notes'], ['pyq', 'PYQs + answers'], ['cram', 'Cram sheet']];
-
-  function subject(s, tab, anchor) {
-    if (s.pending) {
-      app.innerHTML = '<div class="shead"><div class="code">' + esc(s.code) + '</div><h1>' + esc(s.title) + '</h1></div><p class="pending">Content for this subject is still being prepared. Check back shortly.</p>';
-      return;
-    }
-    var h = '<div class="shead"><div class="code">' + esc(s.code) + ' · 70 marks · pass 28</div><h1>' + esc(s.title) + '</h1><p>' + esc(s.oneLine || '') + '</p></div><div class="tabs">';
-    TABS.forEach(function (t) { h += '<a class="' + (t[0] === tab ? 'on' : '') + '" href="#/' + s.id + '/' + t[0] + '">' + t[1] + '</a>'; });
-    h += '</div><div id="pane"></div>';
-    app.innerHTML = h;
-    var pane = document.getElementById('pane');
-    ({ start: start, predict: predict, notes: notes, pyq: pyq, cram: cram }[tab] || start)(s, pane);
-    if (anchor) {
-      var el = document.getElementById(anchor);
-      if (el) {
-        var p = el;
-        while (p && p !== pane) { if (p.tagName === 'DETAILS') p.open = true; p = p.parentNode; }
-        var d = el.querySelector('details'); if (d) d.open = true;
-        el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -110);
-      }
-    } else window.scrollTo(0, 0);
+  function menu(s) {
+    var b = '#/' + s.id + '/', np = arr(s.predict).length, nq = arr(s.pyq).length, soon = 'Being prepared…';
+    page(ICON[s.id] + ' ' + s.title, s.code + ' · 70 marks · pass at 28',
+      '<div class="choices">' +
+      choice(b + 'start', '🎯', 'Start here', 'Paper pattern, how to write answers, study plan') +
+      (np ? choice(b + 'predict', '🔥', 'Most likely questions', np + ' predictions with answers') : choice('', '🔥', 'Most likely questions', soon, 'off')) +
+      choice(b + 'notes', '📚', 'Notes', topicCount(s) + ' topics across ' + arr(s.units).length + ' units') +
+      (nq ? choice(b + 'pyq', '📝', 'Solved questions', nq + ' questions with model answers') : choice('', '📝', 'Solved questions', soon, 'off')) +
+      (s.cram && s.cram.sheet ? choice(b + 'cram', '⚡', 'Night-before sheet', 'Everything to memorise on one page') : choice('', '⚡', 'Night-before sheet', soon, 'off')) +
+      '</div>');
   }
 
-  function start(s, pane) {
-    var p = s.pattern || {}, h = '';
-    h += '<section class="sec"><h2>Paper pattern</h2><div class="card"><p><b>' + inl(p.summary) + '</b></p>';
-    if (arr(p.rows).length) {
-      h += '<div class="tw"><table><tr><th>Part</th><th>Marks</th><th>How many</th><th>Length to write</th><th>Time</th></tr>' +
-        arr(p.rows).map(function (r) { return '<tr><td>' + inl(r.part) + '</td><td>' + inl(r.marks) + '</td><td>' + inl(r.count) + '</td><td>' + inl(r.words) + '</td><td>' + inl(r.time) + '</td></tr>'; }).join('') + '</table></div>';
-    }
-    if (arr(p.notes).length) h += '<ul>' + arr(p.notes).map(function (n) { return '<li>' + inl(n) + '</li>'; }).join('') + '</ul>';
-    if (p.confidence) h += '<p class="note">Pattern confidence: ' + inl(p.confidence) + '</p>';
-    h += '</div></section>';
-    if (s.answerRecipe) h += '<section class="sec"><h2>How to write a full-marks answer</h2><div class="card">' + blocks(s.answerRecipe) + '</div></section>';
-    if (arr(s.passFirst).length) h += '<section class="sec"><h2>Pass-first list — do these before anything else</h2><div class="card"><ol class="rem">' + arr(s.passFirst).map(function (x) { return '<li>' + inl(x) + '</li>'; }).join('') + '</ol></div></section>';
-    if (arr(s.plan).length) h += '<section class="sec"><h2>Study plan</h2><div class="card"><div class="tw"><table class="plan">' + arr(s.plan).map(function (x) { return '<tr><td>' + inl(x.slot) + '</td><td>' + inl(x.do) + '</td></tr>'; }).join('') + '</table></div></div></section>';
-    if (arr(s.unitWeight).length) h += '<section class="sec"><h2>Which units matter most</h2><div class="card"><div class="tw"><table>' + arr(s.unitWeight).map(function (x) {
-      return '<tr><td><b>Unit ' + inl(x.unit) + '</b></td><td><span class="badge ' + (x.priority === 'high' ? 'hot' : '') + '">' + inl(x.priority) + '</span></td><td>' + inl(x.why) + '</td></tr>';
-    }).join('') + '</table></div></div></section>';
-    h += '<section class="sec"><h2>Where this comes from</h2><div class="card"><p>' + inl(s.researchNote || '') + '</p>';
-    if (arr(s.sources).length) h += '<ul>' + arr(s.sources).map(function (x) {
+  function start(s) {
+    var p = s.pattern || {}, pat = '<p><b>' + inl(p.summary) + '</b></p>';
+    if (arr(p.rows).length) pat += '<div class="tw"><table><tr><th>Part</th><th>Marks</th><th>How many</th><th>Length to write</th><th>Time</th></tr>' +
+      arr(p.rows).map(function (r) { return '<tr><td>' + inl(r.part) + '</td><td>' + inl(r.marks) + '</td><td>' + inl(r.count) + '</td><td>' + inl(r.words) + '</td><td>' + inl(r.time) + '</td></tr>'; }).join('') + '</table></div>';
+    if (arr(p.notes).length) pat += '<ul>' + arr(p.notes).map(function (n) { return '<li>' + inl(n) + '</li>'; }).join('') + '</ul>';
+    if (p.confidence) pat += '<p class="note">How sure: ' + inl(p.confidence) + '</p>';
+    var src = '<p>' + inl(s.researchNote || '') + '</p>' + (arr(s.sources).length ? '<ul>' + arr(s.sources).map(function (x) {
       var l = /^https?:\/\//.test(x.url || '') ? '<a href="' + esc(x.url) + '" target="_blank" rel="noopener">' + inl(x.label) + '</a>' : inl(x.label);
       return '<li>' + l + (x.what ? ' — <span class="note">' + inl(x.what) + '</span>' : '') + '</li>';
-    }).join('') + '</ul>';
-    h += '</div></section>';
-    pane.innerHTML = h;
+    }).join('') + '</ul>' : '');
+    page('Start here', '',
+      acc('Do these first to pass', arr(s.passFirst).length ? '<ol class="rem">' + arr(s.passFirst).map(function (x) { return '<li>' + inl(x) + '</li>'; }).join('') + '</ol>' : '', true) +
+      acc('Paper pattern and answer length', pat) +
+      acc('How to write a full-marks answer', blocks(s.answerRecipe)) +
+      acc('Study plan', arr(s.plan).length ? '<div class="tw"><table class="plan">' + arr(s.plan).map(function (x) { return '<tr><td>' + inl(x.slot) + '</td><td>' + inl(x.do) + '</td></tr>'; }).join('') + '</table></div>' : '') +
+      acc('Which units matter most', arr(s.unitWeight).length ? '<div class="tw"><table>' + arr(s.unitWeight).map(function (x) {
+        return '<tr><td><b>Unit ' + inl(x.unit) + '</b></td><td><span class="badge ' + (x.priority === 'high' ? 'hot' : '') + '">' + inl(x.priority) + '</span></td><td>' + inl(x.why) + '</td></tr>';
+      }).join('') + '</table></div>' : '') +
+      acc('Where this comes from', src));
   }
 
-  function notes(s, pane) {
-    var d = store.get(s.id), h = '';
-    arr(s.units).forEach(function (u) {
-      h += '<details class="unit" id="u-' + esc(u.no) + '"><summary>Unit ' + esc(u.no) + (u.title ? ' · ' + esc(u.title) : '') + ' <span class="badge ' + (u.priority === 'high' ? 'hot' : '') + '">' + esc(u.priority || '') + '</span></summary><div class="in">' +
-        '<p class="syl">' + inl(u.syllabus) + '</p><p>' + inl(u.gist) + '</p>';
-      arr(u.topics).forEach(function (t, i) {
-        var k = 't:' + u.no + ':' + i;
-        h += '<details class="topic' + (d[k] ? ' done' : '') + '" id="t-' + esc(u.no) + '-' + i + '"><summary>' + esc(t.name) + ' ' + stars(t.star) + (t.isNew ? '<span class="badge new">new in syllabus</span>' : '') + '</summary>' +
-          blocks(t.blocks) + '<label class="chk"><input type="checkbox" data-k="' + k + '"' + (d[k] ? ' checked' : '') + '> Done</label>' + askBtn('t', u.no + ':' + i) + '</details>';
-      });
-      if (arr(u.remember).length) h += '<div class="card" style="margin-top:12px"><h3>Memorise from this unit</h3><ul class="rem">' + arr(u.remember).map(function (x) { return '<li>' + inl(x) + '</li>'; }).join('') + '</ul></div>';
-      h += '</div></details>';
+  function notes(s, arg) {
+    var d = store.get(s.id), m = /^t-(\w+)-(\d+)$/.exec(arg || ''), uno = m ? m[1] : arg;
+    var u = arr(s.units).filter(function (x) { return String(x.no) === String(uno); })[0];
+    if (!u) {
+      page('Notes', 'Choose a unit', '<div class="choices">' + arr(s.units).map(function (x) {
+        var done = arr(x.topics).filter(function (t, i) { return d['t:' + x.no + ':' + i]; }).length;
+        return choice('#/' + s.id + '/notes/' + x.no, '<b class="num">' + esc(x.no) + '</b>', x.title || 'Unit ' + x.no, arr(x.topics).length + ' topics · ' + done + ' done' + (x.priority === 'high' ? ' · **high priority**' : ''));
+      }).join('') + '</div>');
+      return;
+    }
+    var h = acc('Unit in 30 seconds', '<p>' + inl(u.gist) + '</p><p class="syl">' + inl(u.syllabus) + '</p>');
+    arr(u.topics).forEach(function (t, i) {
+      var k = 't:' + u.no + ':' + i;
+      h += '<details class="acc topic' + (d[k] ? ' done' : '') + '" id="t-' + esc(u.no) + '-' + i + '"><summary>' + esc(t.name) + ' ' + stars(t.star) + (t.isNew ? '<span class="badge new">new</span>' : '') + '</summary><div class="in">' +
+        blocks(t.blocks) + '<div class="acts"><label class="chk"><input type="checkbox" data-k="' + k + '"' + (d[k] ? ' checked' : '') + '> Done</label>' + askBtn('t', u.no + ':' + i) + '</div></div></details>';
     });
-    pane.innerHTML = '<p class="note" style="margin-top:12px">★★★ = almost certain to be asked. Tap a unit, then a topic.</p>' + h;
-    bindChecks(s, pane);
+    h += acc('Memorise from this unit', arr(u.remember).length ? '<ul class="rem">' + arr(u.remember).map(function (x) { return '<li>' + inl(x) + '</li>'; }).join('') + '</ul>' : '');
+    page('Unit ' + u.no, u.title || '', h);
+    bindChecks(s, app);
   }
 
+  function qmeta(q) {
+    return '<span class="qm">Unit ' + esc(q.unit) + (q.marks ? ' · ' + esc(q.marks) + ' marks' : '') + (q.kind === 'numerical' ? ' · numerical' : '') + (q.verified ? ' · <span class="okc">✓ ' + esc(q.src) + '</span>' : '') + '</span>';
+  }
+  function answerBody(q) {
+    return (q.length ? '<div class="len">Write: ' + inl(q.length) + '</div>' : '') + (q.repeats ? '<p class="rep">Repeats: ' + inl(q.repeats) + '</p>' : '') +
+      flow(q.skeleton, 'Answer flow') + blocks(q.answer) + (q.theory ? '<details class="acc"><summary>If asked as theory</summary><div class="in">' + blocks(q.theory) + '</div></details>' : '') +
+      (q.verified && /^https?:\/\//.test(q.url || '') ? '<p class="note"><a href="' + esc(q.url) + '" target="_blank" rel="noopener">Source paper ↗</a></p>' : '');
+  }
   function qcard(s, q, i, d) {
     var k = 'q:' + i;
-    return '<article class="card q' + (d[k] ? ' done' : '') + '" id="q-' + i + '" data-unit="' + esc(q.unit) + '" data-kind="' + esc(q.kind) + '" data-ver="' + (q.verified ? 1 : 0) + '">' +
-      '<div><span class="badge">Unit ' + esc(q.unit) + '</span>' + (q.marks ? '<span class="badge">' + esc(q.marks) + ' marks</span>' : '') + kindBadge(q.kind) + srcBadge(q) + '</div>' +
-      '<h3>' + inl(q.q) + '</h3>' +
-      (q.repeats ? '<p class="rep">Repeats: ' + inl(q.repeats) + '</p>' : '') +
-      (q.length ? '<div class="len">Write: ' + inl(q.length) + '</div>' : '') +
-      answerBox(q) +
-      '<label class="chk"><input type="checkbox" data-k="' + k + '"' + (d[k] ? ' checked' : '') + '> Done</label>' + askBtn('q', i) + '</article>';
-  }
-  function answerBox(q) {
-    return '<details><summary>Show answer</summary>' + flow(q.skeleton, 'Answer flow') + blocks(q.answer) +
-      (q.theory ? '<details><summary>If asked as theory</summary>' + blocks(q.theory) + '</details>' : '') + '</details>';
+    return '<details class="acc q' + (d[k] ? ' done' : '') + '" id="q-' + i + '"><summary><span class="qt">' + inl(q.q) + '</span>' + qmeta(q) + '</summary><div class="in">' + answerBody(q) +
+      '<div class="acts"><label class="chk"><input type="checkbox" data-k="' + k + '"' + (d[k] ? ' checked' : '') + '> Done</label>' + askBtn('q', i) + '</div></div></details>';
   }
 
-  function pyq(s, pane) {
-    var d = store.get(s.id), items = arr(s.pyq);
-    var units = {}, hasNum = false, hasVer = false;
-    items.forEach(function (q) { units[q.unit] = 1; if (q.kind === 'numerical') hasNum = true; if (q.verified) hasVer = true; });
-    var h = '<div class="filters" id="f"><button data-f="all" class="on">All (' + items.length + ')</button>' +
-      Object.keys(units).sort().map(function (u) { return '<button data-f="u' + esc(u) + '">Unit ' + esc(u) + '</button>'; }).join('') +
-      (hasNum ? '<button data-f="num">Numericals</button><button data-f="th">Theory</button>' : '') +
-      (hasVer ? '<button data-f="ver">✓ From real papers</button>' : '') + '</div>';
-    h += items.map(function (q, i) { return qcard(s, q, i, d); }).join('');
-    pane.innerHTML = h;
-    bindChecks(s, pane);
-    document.getElementById('f').addEventListener('click', function (e) {
-      var f = e.target.getAttribute('data-f'); if (!f) return;
-      [].forEach.call(this.children, function (b) { b.className = b === e.target ? 'on' : ''; });
-      [].forEach.call(pane.querySelectorAll('.q'), function (el) {
-        var ok = f === 'all' || (f === 'num' && el.dataset.kind === 'numerical') || (f === 'th' && el.dataset.kind !== 'numerical') ||
-          (f === 'ver' && el.dataset.ver === '1') || f === 'u' + el.dataset.unit;
-        el.style.display = ok ? '' : 'none';
-      });
-    });
+  function pyq(s, arg) {
+    var d = store.get(s.id), items = arr(s.pyq), b = '#/' + s.id + '/pyq/';
+    if (/^q-\d+$/.test(arg || '')) { var anchor = arg; arg = 'all'; }
+    if (!arg) {
+      var units = {}, num = 0, ver = 0;
+      items.forEach(function (q) { units[q.unit] = (units[q.unit] || 0) + 1; if (q.kind === 'numerical') num++; if (q.verified) ver++; });
+      page('Solved questions', 'Choose a set', '<div class="choices">' +
+        Object.keys(units).sort().map(function (u) { return choice(b + 'u' + u, '<b class="num">' + esc(u) + '</b>', 'Unit ' + u, units[u] + ' questions'); }).join('') +
+        (num ? choice(b + 'num', '🔢', 'Numericals only', num + ' worked solutions') : '') +
+        (ver ? choice(b + 'ver', '✓', 'From real papers', ver + ' questions read from actual papers') : '') +
+        choice(b + 'all', '📝', 'Everything', items.length + ' questions') + '</div>');
+      return;
+    }
+    var title = arg === 'all' ? 'All solved questions' : arg === 'num' ? 'Numericals' : arg === 'ver' ? 'From real papers' : 'Unit ' + arg.slice(1) + ' questions';
+    var h = items.map(function (q, i) {
+      var ok = arg === 'all' || (arg === 'num' && q.kind === 'numerical') || (arg === 'ver' && q.verified) || arg === 'u' + q.unit;
+      return ok ? qcard(s, q, i, d) : '';
+    }).join('');
+    page(title, 'Tap a question to see the answer', h);
+    bindChecks(s, app);
   }
 
-  function predict(s, pane) {
-    var items = arr(s.predict).slice().sort(function (a, b) { return (b.prob || 0) - (a.prob || 0); });
-    var h = '<p class="note" style="margin-top:12px">Probability = estimate from how often the question repeats in papers we could read plus its weight in the syllabus. Read the "why" under each one.</p>';
+  function predict(s) {
+    var items = arr(s.predict).slice().sort(function (a, b) { return (b.prob || 0) - (a.prob || 0); }), h = '';
     items.forEach(function (q) {
-      var ref = q.ref ? arr(s.pyq).filter(function (x) { return x.q === q.ref; })[0] : null;
-      var src = ref || q, p = +q.prob || 0;
-      h += '<article class="card q"><div class="prob' + (p >= 70 ? ' hi' : '') + '"><b>' + p + '%</b><div class="bar"><i style="width:' + p + '%"></i></div></div>' +
-        '<div><span class="badge">Unit ' + esc(q.unit) + '</span>' + kindBadge(q.kind) + '</div>' +
-        '<h3>' + inl(q.q) + '</h3><p class="why">Why: ' + inl(q.why) + '</p>' +
-        (src.length ? '<div class="len">Write: ' + inl(src.length) + '</div>' : '') +
-        (src.answer ? answerBox(src) : '') + askBtn('p', arr(s.predict).indexOf(q)) + '</article>';
+      var ref = q.ref ? arr(s.pyq).filter(function (x) { return x.q === q.ref; })[0] : null, src = ref || q, p = +q.prob || 0;
+      h += '<details class="acc q"><summary><span class="pc' + (p >= 70 ? ' hi' : '') + '">' + p + '%</span><span class="qt">' + inl(q.q) + '</span><span class="qm">Unit ' + esc(q.unit) + (q.kind === 'numerical' ? ' · numerical' : '') + '</span></summary><div class="in">' +
+        '<p class="why">Why likely: ' + inl(q.why) + '</p>' + (src.answer ? answerBody(src) : '') + '<div class="acts">' + askBtn('p', arr(s.predict).indexOf(q)) + '</div></div></details>';
     });
-    pane.innerHTML = h;
+    page('Most likely questions', 'Estimates from repeat frequency and syllabus weight — tap to see why and the answer', h);
   }
 
-  function cram(s, pane) {
-    var c = s.cram || {}, h = '';
-    if (c.sheet) h += '<section class="sec"><h2>Night-before sheet</h2><div class="card">' + blocks(c.sheet) + '</div></section>';
-    if (arr(c.formulas).length) h += '<section class="sec"><h2>Formula sheet</h2><div class="card"><div class="tw"><table><tr><th>What</th><th>Formula</th><th>Use</th></tr>' +
-      arr(c.formulas).map(function (f) { return '<tr><td><b>' + inl(f.name) + '</b></td><td style="font-family:ui-monospace,Menlo,monospace">' + inl(f.f) + '</td><td>' + inl(f.use) + '</td></tr>'; }).join('') + '</table></div></div></section>';
-    if (arr(c.mistakes).length) h += '<section class="sec"><h2>Mistakes that lose marks</h2><div class="card"><ul class="rem">' + arr(c.mistakes).map(function (x) { return '<li>' + inl(x) + '</li>'; }).join('') + '</ul></div></section>';
-    var rem = '';
+  function cram(s) {
+    var c = s.cram || {}, rem = '';
     arr(s.units).forEach(function (u) {
       if (arr(u.remember).length) rem += '<h4>Unit ' + esc(u.no) + '</h4><ul>' + arr(u.remember).map(function (x) { return '<li>' + inl(x) + '</li>'; }).join('') + '</ul>';
     });
-    if (rem) h += '<section class="sec"><h2>One-liners to memorise, unit by unit</h2><div class="card blk">' + rem + '</div></section>';
-    pane.innerHTML = h;
+    page('Night-before sheet', '',
+      acc('The sheet', blocks(c.sheet), true) +
+      acc('Formula sheet', arr(c.formulas).length ? '<div class="tw"><table><tr><th>What</th><th>Formula</th><th>Use</th></tr>' +
+        arr(c.formulas).map(function (f) { return '<tr><td><b>' + inl(f.name) + '</b></td><td class="mono">' + inl(f.f) + '</td><td>' + inl(f.use) + '</td></tr>'; }).join('') + '</table></div>' : '') +
+      acc('Mistakes that lose marks', arr(c.mistakes).length ? '<ul class="rem">' + arr(c.mistakes).map(function (x) { return '<li>' + inl(x) + '</li>'; }).join('') + '</ul>' : '') +
+      acc('One-liners, unit by unit', rem ? '<div class="blk">' + rem + '</div>' : ''));
   }
 
   function bindChecks(s, pane) {
-    pane.addEventListener('change', function (e) {
+    pane.onchange = function (e) {
       var k = e.target.getAttribute && e.target.getAttribute('data-k'); if (!k) return;
       var d = store.get(s.id); d[k] = e.target.checked; store.set(s.id, d);
       var box = e.target.closest('.topic,.q'); if (box) box.classList.toggle('done', e.target.checked);
-    });
+    };
   }
 
   /* ---------- Ask Claude (key stays in this browser only) ---------- */
@@ -396,12 +382,19 @@
   });
 
   function route() {
-    var parts = location.hash.replace(/^#\/?/, '').split('/');
-    var s = sub(parts[0]);
-    nav.innerHTML = D.subjects.map(function (x) {
-      return '<a class="' + (s && x.id === s.id ? 'on' : '') + '" href="#/' + x.id + '" title="' + esc(x.title) + '">' + esc(x.short || x.code) + '</a>';
-    }).join('');
-    if (s) subject(s, parts[1] || 'start', parts[2]); else { home(); window.scrollTo(0, 0); }
+    var parts = location.hash.replace(/^#\/?/, '').split('/'), s = sub(parts[0]), tab = parts[1], arg = parts[2];
+    app.onchange = null;
+    if (!s) { home(); window.scrollTo(0, 0); return; }
+    hue(HUE[s.id]);
+    var names = { start: 'Start here', predict: 'Most likely', notes: 'Notes', pyq: 'Solved questions', cram: 'Night-before' };
+    var c = [['Subjects', '#/'], [s.short, tab ? '#/' + s.id : '']];
+    if (tab && names[tab]) c.push([names[tab], arg ? '#/' + s.id + '/' + tab : '']);
+    crumb(c);
+    if (s.pending) { page(ICON[s.id] + ' ' + s.title, 'Content for this subject is still being prepared. Check back shortly.', ''); return; }
+    var fn = { start: start, predict: predict, notes: notes, pyq: pyq, cram: cram }[tab];
+    if (fn) fn(s, arg); else menu(s);
+    var el = arg && /^[tq]-/.test(arg) && document.getElementById(arg);
+    if (el) { el.open = true; el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -70); } else window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', route);
   route();
