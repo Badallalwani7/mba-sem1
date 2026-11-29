@@ -86,8 +86,13 @@
   var HUE = { ms101: 265, ms102: 200, ms103: 150, ms104: 22, ms105: 222, ms106: 330, ms107: 42, ms108: 176 };
   function hue(h) { document.body.style.setProperty('--h', h); }
   function crumb(parts) {
-    nav.innerHTML = parts.map(function (p) { return p[1] ? '<a href="' + p[1] + '">' + esc(p[0]) + '</a>' : '<span>' + esc(p[0]) + '</span>'; }).join('<i>›</i>');
+    var brand = document.querySelector('.brand');
+    if (!parts.length) { brand.style.display = ''; nav.innerHTML = ''; return; }
+    brand.style.display = 'none';
+    var back = null; parts.forEach(function (p) { if (p[1]) back = p; });
+    nav.innerHTML = (back ? '<a class="back" href="' + back[1] + '">‹ ' + esc(back[0]) + '</a>' : '');
   }
+
   function choice(href, icon, title, sub, cls) {
     return '<a class="choice ' + (cls || '') + '"' + (href ? ' href="' + href + '"' : '') + '><span class="ci">' + icon + '</span><span class="ct"><b>' + inl(title) + '</b>' + (sub ? '<small>' + inl(sub) + '</small>' : '') + '</span><span class="go">›</span></a>';
   }
@@ -129,10 +134,12 @@
     var b = '#/' + s.id + '/', np = arr(s.predict).length, nq = arr(s.pyq).length, soon = 'Being prepared…';
     page(ICON[s.id] + ' ' + s.title, s.code + ' · 70 marks · pass at 28',
       '<div class="choices">' +
+      choice(b + 'reels', '⚡', 'Reels', 'Swipe-up cheat cards — ' + reelCards(s).length + ' cards') +
       (np ? choice(b + 'predict', '🔥', 'Most likely questions', np + ' predictions with answers') : choice('', '🔥', 'Most likely questions', soon, 'off')) +
+      (s.rdvv && arr(s.rdvv.papers).length ? choice(b + 'papers', '📄', 'Real RDVV papers', arr(s.rdvv.papers).length + ' past papers, year by year') : '') +
       choice(b + 'notes', '📚', 'Notes', topicCount(s) + ' topics across ' + arr(s.units).length + ' units') +
       (nq ? choice(b + 'pyq', '📝', 'Solved questions', nq + ' questions with model answers') : choice('', '📝', 'Solved questions', soon, 'off')) +
-      (s.cram && s.cram.sheet ? choice(b + 'cram', '⚡', 'Night-before sheet', 'Everything to memorise on one page') : choice('', '⚡', 'Night-before sheet', soon, 'off')) +
+      (s.cram && s.cram.sheet ? choice(b + 'cram', '🌙', 'Night-before sheet', 'Everything to memorise on one page') : choice('', '🌙', 'Night-before sheet', soon, 'off')) +
       '</div>');
   }
 
@@ -202,7 +209,8 @@
         Object.keys(units).sort().map(function (u) { return choice(b + 'u' + u, '<b class="num">' + esc(u) + '</b>', 'Unit ' + u, units[u] + ' questions'); }).join('') +
         (num ? choice(b + 'num', '🔢', 'Numericals only', num + ' worked solutions') : '') +
         (ver ? choice(b + 'ver', '✓', 'From real papers', ver + ' questions read from actual papers') : '') +
-        choice(b + 'all', '📝', 'Everything', items.length + ' questions') + '</div>');
+        choice(b + 'all', '📝', 'Everything', items.length + ' questions') +
+        (s.rdvv && arr(s.rdvv.papers).length ? choice('#/' + s.id + '/papers', '📄', 'Real RDVV papers by year', arr(s.rdvv.papers).length + ' papers') : '') + '</div>');
       return;
     }
     var title = arg === 'all' ? 'All solved questions' : arg === 'num' ? 'Numericals' : arg === 'ver' ? 'From real papers' : 'Unit ' + arg.slice(1) + ' questions';
@@ -245,6 +253,118 @@
     };
   }
 
+
+  function norm(x) { return plain(x).toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+  function findPyq(s, text) {
+    var n = norm(text); if (!n) return -1;
+    var items = arr(s.pyq);
+    for (var i = 0; i < items.length; i++) { var m = norm(items[i].q); if (m === n || (m.length > 25 && (m.indexOf(n) > -1 || n.indexOf(m) > -1))) return i; }
+    return -1;
+  }
+  function papers(s, arg) {
+    var R = s.rdvv || {}, ps = arr(R.papers), b = '#/' + s.id + '/papers/';
+    if (!ps.length) { page('Real RDVV papers', 'Being added…', ''); return; }
+    if (!arg) {
+      var top = arr(R.topics).slice(0, 12);
+      page('Real RDVV papers', ps.length + ' past papers · ' + esc(ps[ps.length - 1].exam) + ' to ' + esc(ps[0].exam),
+        (top.length ? acc('Most repeated topics', '<div class="tw"><table><tr><th>Topic</th><th>Unit</th><th>Asked</th></tr>' + top.map(function (t) {
+          return '<tr><td><b>' + inl(t.topic) + '</b><br><small class="note">' + inl(arr(t.asked).join(', ')) + '</small></td><td>' + esc(t.unit) + '</td><td>' + esc(t.count) + '×</td></tr>';
+        }).join('') + '</table></div>', true) : '') +
+        '<div class="choices">' + ps.map(function (p, i) { return choice(b + i, '📄', p.exam, (p.code ? p.code + ' · ' : '') + (p.scheme === 'old' ? 'old syllabus' : 'current syllabus')); }).join('') + '</div>');
+      return;
+    }
+    var p = ps[+arg]; if (!p) { location.hash = b; return; }
+    function qline(t) {
+      if (!t) return '';
+      var k = findPyq(s, t);
+      return '<div class="pq"><p>' + inl(t) + '</p>' + (k > -1 ? '<a href="#/' + s.id + '/pyq/q-' + k + '">See answer ›</a>' : askBtn('x', t)) + '</div>';
+    }
+    page(p.exam, (p.code ? esc(p.code) + ' · ' : '') + '5 questions, one per unit, each 14 marks' + (/^https?:/.test(p.url || '') ? ' · <a href="' + esc(p.url) + '" target="_blank" rel="noopener">original ↗</a>' : ''),
+      arr(p.units).map(function (u) {
+        return '<section class="pu"><h3>Unit ' + esc(u.unit) + '</h3>' + qline(u.either) + (u.or ? '<div class="por">Or</div>' + qline(u.or) : '') + '</section>';
+      }).join(''));
+  }
+  /* ---------- Reels: swipe-up cheat cards ---------- */
+  function plain(x) { return txt(x).replace(/\s+/g, ' ').trim(); }
+  function clip(x, n) {
+    x = plain(x); if (x.length <= n) return x;
+    var c = x.slice(0, n), dot = c.lastIndexOf('. ');
+    c = dot > n * 0.55 ? c.slice(0, dot + 1) : c.replace(/\s+\S*$/, '') + '…';
+    if ((c.match(/\*\*/g) || []).length % 2) c = c.replace(/\*\*(?!.*\*\*)/, '');
+    return c;
+  }
+  function reelCards(s) {
+    var cards = [];
+    arr(s.units).forEach(function (u) {
+      arr(u.topics).forEach(function (t, i) {
+        var bs = arr(t.blocks), c = { kind: 'topic', unit: u.no, id: 't:' + u.no + ':' + i, title: t.name, star: +t.star || 0, isNew: t.isNew, def: '', pts: [], formula: '', tip: '' };
+        bs.forEach(function (b) {
+          if (!b || typeof b !== 'object') return;
+          if (!c.def && b.t === 'p') c.def = clip(b.x, 210);
+          else if (!c.pts.length && (b.t === 'ul' || b.t === 'ol')) c.pts = arr(b.items).slice(0, 5).map(function (x) { return clip(x, 95); });
+          else if (!c.pts.length && b.t === 'flow') c.pts = arr(b.steps).slice(0, 6).map(function (x) { return clip(x, 60); }), c.isFlow = true;
+          else if (!c.pts.length && b.t === 'tree') c.pts = arr(b.children).slice(0, 5).map(function (k) { return typeof k === 'string' ? clip(k, 80) : '**' + plain(k.x) + '** ' + clip(arr(k.sub).map(plain).join(', '), 70); });
+          else if (!c.formula && b.t === 'formula') c.formula = plain(b.x);
+          else if (!c.tip && b.t === 'tip') c.tip = clip(b.x, 140);
+        });
+        if (!c.def && !c.pts.length) return;
+        cards.push(c);
+      });
+      var rem = arr(u.remember);
+      for (var j = 0; j < rem.length; j += 4) cards.push({ kind: 'facts', unit: u.no, id: 'f:' + u.no + ':' + j, title: 'Quick facts · Unit ' + u.no, pts: rem.slice(j, j + 4).map(function (x) { return clip(x, 120); }), star: 2 });
+    });
+    arr(s.predict).slice().sort(function (a, b) { return (b.prob || 0) - (a.prob || 0); }).slice(0, 8).forEach(function (q, k) {
+      cards.splice(Math.min(cards.length, 4 + k * 7), 0, { kind: 'likely', unit: q.unit, id: 'p:' + arr(s.predict).indexOf(q), title: plain(q.q), prob: +q.prob || 0, star: 3 });
+    });
+    return cards;
+  }
+  function reels(s, arg) {
+    var all = reelCards(s), saved = store.get(s.id + ':saved'), mode = arg || 'all';
+    var cards = all.filter(function (c) { return mode === 'must' ? c.star >= 3 : mode === 'saved' ? saved[c.id] : true; });
+    var h = '<div class="reels" id="reels">';
+    if (!cards.length) h += '<section class="reel"><div class="rc"><p class="rk">Nothing here yet</p><h2>' + (mode === 'saved' ? 'Tap ♡ on a card to save it for later.' : 'No cards.') + '</h2></div></section>';
+    cards.forEach(function (c, n) {
+      var body = '';
+      if (c.kind === 'likely') body = '<p class="rk">🔥 Likely question · ' + c.prob + '%</p><h2>' + inl(c.title) + '</h2><p class="rsub">Unit ' + esc(c.unit) + ' · think of 5 headings before you swipe</p>';
+      else {
+        body = '<p class="rk">' + (c.kind === 'facts' ? 'Remember' : 'Unit ' + esc(c.unit) + (c.star >= 3 ? ' · must know' : '') + (c.isNew ? ' · new in syllabus' : '')) + '</p><h2>' + inl(c.title) + '</h2>' +
+          (c.def ? '<p class="rdef">' + inl(c.def) + '</p>' : '') +
+          (c.pts.length ? (c.isFlow ? '<ol class="rflow">' : '<ul class="rpts">') + c.pts.map(function (p) { return '<li>' + inl(p) + '</li>'; }).join('') + (c.isFlow ? '</ol>' : '</ul>') : '') +
+          (c.formula ? '<div class="rfx">' + esc(c.formula) + '</div>' : '') +
+          (c.tip ? '<p class="rtip">' + inl(c.tip) + '</p>' : '');
+      }
+      var open = c.kind === 'likely' ? '#/' + s.id + '/predict' : c.kind === 'topic' ? '#/' + s.id + '/notes/t-' + c.unit + '-' + c.id.split(':')[2] : '#/' + s.id + '/notes/' + c.unit;
+      var ask = c.kind === 'topic' ? askBtn('t', c.unit + ':' + c.id.split(':')[2]) : c.kind === 'likely' ? askBtn('p', c.id.split(':')[1]) : '';
+      h += '<section class="reel" data-n="' + n + '"><div class="rc">' + body + '</div>' +
+        '<div class="rside"><button class="rsave' + (saved[c.id] ? ' on' : '') + '" data-save="' + c.id + '" aria-label="Save">' + (saved[c.id] ? '♥' : '♡') + '</button>' +
+        '<a href="' + open + '" aria-label="Open full note">↗</a>' + ask.replace('Ask Claude about this', '✦') + '</div></section>';
+    });
+    h += '</div><div class="rtop"><a href="#/' + s.id + '" class="rx" aria-label="Close">✕</a><div class="rmode">' +
+      [['all', 'All'], ['must', 'Must know'], ['saved', 'Saved']].map(function (m) { return '<a href="#/' + s.id + '/reels/' + m[0] + '" class="' + (m[0] === mode ? 'on' : '') + '">' + m[1] + '</a>'; }).join('') +
+      '</div><span class="rcount" id="rcount">1/' + Math.max(1, cards.length) + '</span></div>';
+    app.innerHTML = h;
+    document.body.classList.add('in-reels');
+    var box = document.getElementById('reels'), cnt = document.getElementById('rcount'), posKey = s.id + ':reelpos:' + mode;
+    var start = 0; try { start = +localStorage.getItem('mba1:' + posKey) || 0; } catch (e) {}
+    if (start && start < cards.length) box.scrollTop = start * box.clientHeight;
+    box.addEventListener('scroll', function () {
+      var n = Math.round(box.scrollTop / box.clientHeight);
+      cnt.textContent = (n + 1) + '/' + Math.max(1, cards.length);
+      try { localStorage.setItem('mba1:' + posKey, n); } catch (e) {}
+    }, { passive: true });
+    box.addEventListener('click', function (e) {
+      var id = e.target.getAttribute && e.target.getAttribute('data-save'); if (!id) return;
+      var sv = store.get(s.id + ':saved'); sv[id] = !sv[id]; if (!sv[id]) delete sv[id]; store.set(s.id + ':saved', sv);
+      e.target.classList.toggle('on', !!sv[id]); e.target.textContent = sv[id] ? '♥' : '♡';
+    });
+    box.tabIndex = -1; box.focus();
+  }
+  document.addEventListener('keydown', function (e) {
+    var box = document.getElementById('reels'); if (!box || /INPUT|TEXTAREA/.test((e.target || {}).tagName)) return;
+    if (e.key === 'ArrowDown' || e.key === 'j') { box.scrollBy({ top: box.clientHeight, behavior: 'smooth' }); e.preventDefault(); }
+    if (e.key === 'ArrowUp' || e.key === 'k') { box.scrollBy({ top: -box.clientHeight, behavior: 'smooth' }); e.preventDefault(); }
+  });
+
   /* ---------- Ask Claude (key stays in this browser only) ---------- */
   var MODEL = 'claude-opus-5-5';
   var chat = { subj: null, ctx: '', label: '', msgs: [], busy: false };
@@ -277,7 +397,7 @@
     '<div id="alog"></div><div class="aq" id="aquick"></div>' +
     '<form id="af"><textarea id="ai" rows="2" placeholder="Ask anything about this subject…"></textarea><button type="submit">Send</button></form>';
   document.body.appendChild(drawer);
-  var fab = document.createElement('button'); fab.id = 'afab'; fab.textContent = 'Ask Claude'; document.body.appendChild(fab);
+  var fab = document.createElement('button'); fab.id = 'afab'; fab.innerHTML = '<span>✦</span><b>Ask Claude</b>'; fab.setAttribute('aria-label', 'Ask Claude'); document.body.appendChild(fab);
   var alog = drawer.querySelector('#alog'), ai = drawer.querySelector('#ai');
   var QUICK = [['Explain simply', 'Explain this in very simple language with one everyday example, then give the exam version in 5 points.'],
     ['Full 14-mark answer', 'Write the complete exam answer for this, at the length I should write for 14 marks, with headings and where to draw the diagram.'],
@@ -364,8 +484,9 @@
   app.addEventListener('click', function (e) {
     var a = e.target.getAttribute && e.target.getAttribute('data-ask'); if (!a) return;
     var s = sub(location.hash.replace(/^#\/?/, '').split('/')[0]); if (!s) return;
-    var k = a.split('|')[0], ref = a.split('|')[1], label = '', ctx = '';
-    if (k === 't') {
+    var k = a.slice(0, a.indexOf('|')), ref = a.slice(a.indexOf('|') + 1), label = '', ctx = '';
+    if (k === 'x') { label = 'RDVV question'; ctx = 'A real RDVV question paper asked: ' + ref; }
+    else if (k === 't') {
       var u = arr(s.units).filter(function (x) { return String(x.no) === ref.split(':')[0]; })[0], tp = u && arr(u.topics)[+ref.split(':')[1]];
       if (tp) { label = tp.name; ctx = 'Topic: ' + tp.name + ' (Unit ' + u.no + ')\n' + flat(tp.blocks); }
     } else {
@@ -379,20 +500,28 @@
     openAsk(s, label, ctx);
   });
 
+  var bar = document.createElement('nav'); bar.id = 'tabbar'; document.body.appendChild(bar);
+  function tabbar(s, tab) {
+    if (!s || s.pending) { bar.innerHTML = ''; document.body.classList.remove('has-bar'); return; }
+    document.body.classList.add('has-bar');
+    bar.innerHTML = [['reels', '⚡', 'Reels'], ['predict', '🔥', 'Likely'], ['notes', '📚', 'Notes'], ['pyq', '📝', 'Solved'], ['cram', '🌙', 'Night']].map(function (t) {
+      return '<a href="#/' + s.id + '/' + t[0] + '" class="' + (t[0] === tab ? 'on' : '') + '"><span>' + t[1] + '</span>' + t[2] + '</a>';
+    }).join('');
+  }
   function route() {
     var parts = location.hash.replace(/^#\/?/, '').split('/'), s = sub(parts[0]), tab = parts[1], arg = parts[2];
-    app.onchange = null;
+    app.onchange = null; document.body.classList.remove('in-reels'); tabbar(s, tab);
     if (!s) { home(); window.scrollTo(0, 0); return; }
     hue(HUE[s.id]);
-    var names = { start: 'Start here', predict: 'Most likely', notes: 'Notes', pyq: 'Solved questions', cram: 'Night-before' };
+    var names = { papers: 'Real papers', reels: 'Reels', predict: 'Most likely', notes: 'Notes', pyq: 'Solved questions', cram: 'Night-before' };
     var c = [['Subjects', '#/'], [s.short, tab ? '#/' + s.id : '']];
     if (tab && names[tab]) c.push([names[tab], arg ? '#/' + s.id + '/' + tab : '']);
     crumb(c);
     if (s.pending) { page(ICON[s.id] + ' ' + s.title, 'Content for this subject is still being prepared. Check back shortly.', ''); return; }
-    var fn = { predict: predict, notes: notes, pyq: pyq, cram: cram }[tab];
+    var fn = { papers: papers, reels: reels, predict: predict, notes: notes, pyq: pyq, cram: cram }[tab];
     if (fn) fn(s, arg); else menu(s);
     var el = arg && /^[tq]-/.test(arg) && document.getElementById(arg);
-    if (el) { el.open = true; el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -70); } else window.scrollTo(0, 0);
+    if (el) { el.open = true; el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -64); } else window.scrollTo(0, 0);
   }
   window.addEventListener('hashchange', route);
   route();
