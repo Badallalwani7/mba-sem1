@@ -42,12 +42,11 @@
             '</table></div>';
         case 'flow': return flow(b.steps, b.title);
         case 'tree':
-          return '<div class="tree">' + (b.title ? '<div class="ft">' + inl(b.title) + '</div>' : '') +
-            '<span class="root">' + inl(b.root || b.title) + '</span><div class="kids">' +
+          return '<div class="tree">' + '<div class="ft">' + inl(b.title || b.root) + '</div><dl>' +
             arr(b.children).map(function (c) {
-              if (typeof c === 'string') return '<div class="kid"><b>' + inl(c) + '</b></div>';
-              return '<div class="kid"><b>' + inl(c.x) + '</b>' + arr(c.sub).map(function (s) { return '<small>' + inl(s) + '</small>'; }).join('') + '</div>';
-            }).join('') + '</div></div>';
+              if (typeof c === 'string') return '<dt>' + inl(c) + '</dt>';
+              return '<dt>' + inl(c.x) + '</dt>' + (arr(c.sub).length ? '<dd>' + arr(c.sub).map(inl).join(' · ') + '</dd>' : '');
+            }).join('') + '</dl></div>';
         case 'formula': return '<div class="formula">' + esc(txt(b.x)) + '</div>';
         case 'tip': return '<div class="tip">' + inl(b.x) + '</div>';
         case 'diagram': return '<div class="dia">' + inl(b.x) + '</div>';
@@ -68,7 +67,7 @@
     Object.keys(d).forEach(function (k) { if (d[k]) done++; });
     return total ? Math.min(100, Math.round(100 * done / total)) : 0;
   }
-  function stars(n) { n = +n || 0; return n ? '<span class="stars" title="importance">' + '★★★'.slice(0, n) + '</span>' : ''; }
+  function stars(n) { n = +n || 0; return n >= 3 ? '<span class="tag must">must know</span>' : n === 2 ? '<span class="tag">important</span>' : ''; }
   function srcBadge(q) {
     var label = esc(q.src || 'Standard question');
     if (q.verified) {
@@ -130,7 +129,6 @@
     var b = '#/' + s.id + '/', np = arr(s.predict).length, nq = arr(s.pyq).length, soon = 'Being prepared…';
     page(ICON[s.id] + ' ' + s.title, s.code + ' · 70 marks · pass at 28',
       '<div class="choices">' +
-      choice(b + 'start', '🎯', 'Start here', 'Paper pattern, how to write answers, study plan') +
       (np ? choice(b + 'predict', '🔥', 'Most likely questions', np + ' predictions with answers') : choice('', '🔥', 'Most likely questions', soon, 'off')) +
       choice(b + 'notes', '📚', 'Notes', topicCount(s) + ' topics across ' + arr(s.units).length + ' units') +
       (nq ? choice(b + 'pyq', '📝', 'Solved questions', nq + ' questions with model answers') : choice('', '📝', 'Solved questions', soon, 'off')) +
@@ -391,7 +389,7 @@
     if (tab && names[tab]) c.push([names[tab], arg ? '#/' + s.id + '/' + tab : '']);
     crumb(c);
     if (s.pending) { page(ICON[s.id] + ' ' + s.title, 'Content for this subject is still being prepared. Check back shortly.', ''); return; }
-    var fn = { start: start, predict: predict, notes: notes, pyq: pyq, cram: cram }[tab];
+    var fn = { predict: predict, notes: notes, pyq: pyq, cram: cram }[tab];
     if (fn) fn(s, arg); else menu(s);
     var el = arg && /^[tq]-/.test(arg) && document.getElementById(arg);
     if (el) { el.open = true; el.scrollIntoView({ block: 'start' }); window.scrollBy(0, -70); } else window.scrollTo(0, 0);
