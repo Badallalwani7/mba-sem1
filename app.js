@@ -279,7 +279,8 @@
       var k = findPyq(s, t);
       return '<div class="pq"><p>' + inl(t) + '</p>' + (k > -1 ? '<a href="#/' + s.id + '/pyq/q-' + k + '">See answer ›</a>' : askBtn('x', t)) + '</div>';
     }
-    page(p.exam, (p.code ? esc(p.code) + ' · ' : '') + '5 questions, one per unit, each 14 marks' + (/^https?:/.test(p.url || '') ? ' · <a href="' + esc(p.url) + '" target="_blank" rel="noopener">original ↗</a>' : ''),
+    page(p.exam, (p.code ? p.code + ' · ' : '') + '5 questions, one per unit, each 14 marks',
+      (/^https?:/.test(p.url || '') ? '<p class="note" style="margin:-12px 0 16px"><a href="' + esc(p.url) + '" target="_blank" rel="noopener">See the original paper ↗</a></p>' : '') +
       arr(p.units).map(function (u) {
         return '<section class="pu"><h3>Unit ' + esc(u.unit) + '</h3>' + qline(u.either) + (u.or ? '<div class="por">Or</div>' + qline(u.or) : '') + '</section>';
       }).join(''));
