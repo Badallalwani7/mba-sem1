@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>MBA Sem 1 Exam Kit · RDVV</title>
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=mx397bs7">
 </head>
 <body>
 <header class="top">
@@ -14,7 +14,7 @@
 </header>
 <main id="app"><form id="gate" class="gate"><h1>MBA Sem 1 Exam Kit</h1><p>Enter the password to open.</p><input id="pw" type="password" autocomplete="current-password" autofocus placeholder="Password"><button type="submit">Open</button><p id="gerr" class="err"></p></form></main>
 <footer class="foot">RDVV Jabalpur · MBA I Semester (2024–26 syllabus). Predictions are estimates, not leaks. Questions marked ✓ were read from a real paper; the rest are standard questions on the syllabus.</footer>
-<script src="data.js"></script>
+<script src="data.js?v=mx397bs7"></script>
 <script>
 (function(){
   var E=window.ENC,form=document.getElementById('gate'),err=document.getElementById('gerr');
@@ -25,7 +25,7 @@
     }).then(function(k){return crypto.subtle.decrypt({name:'AES-GCM',iv:b(E.i)},k,b(E.c));}).then(function(buf){
       window.DATA=JSON.parse(new TextDecoder().decode(buf));
       try{localStorage.setItem('mba1:pw',pw);}catch(e){}
-      var s=document.createElement('script');s.src='app.js';document.body.appendChild(s);
+      var s=document.createElement('script');s.src='app.js?v=mx397bs7';document.body.appendChild(s);
     }).catch(function(){ if(!quiet) err.textContent='Wrong password.'; try{localStorage.removeItem('mba1:pw');}catch(e){} });
   }
   form.addEventListener('submit',function(e){e.preventDefault();err.textContent='';open(document.getElementById('pw').value);});
